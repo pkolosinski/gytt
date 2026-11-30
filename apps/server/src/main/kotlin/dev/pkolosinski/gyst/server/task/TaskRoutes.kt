@@ -1,15 +1,12 @@
-package dev.pkolosinski.gyst.server.tasks
+package dev.pkolosinski.gyst.server.task
 
 import com.github.f4b6a3.ulid.UlidCreator
-import dev.pkolosinski.gyst.server.tasks.dto.TaskInputDto
-import dev.pkolosinski.gyst.server.tasks.dto.TaskPatchRequestDto
-import dev.pkolosinski.gyst.server.tasks.dto.TaskResponseDto
+import dev.pkolosinski.gyst.server.task.dto.TaskInputDto
+import dev.pkolosinski.gyst.server.task.dto.TaskPatchDto
+import dev.pkolosinski.gyst.server.task.dto.TaskResponseDto
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
-import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
-import io.ktor.server.application.install
-import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.request.receive
 import io.ktor.server.request.requireHeader
 import io.ktor.server.request.requirePathParameter
@@ -23,12 +20,8 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
-import kotlinx.serialization.json.Json
 
-fun Application.tasksModule() {
-    install(ContentNegotiation) {
-        json(Json { explicitNulls = false })
-    }
+internal fun Application.taskRoutes() {
     routing {
         route("/api/tasks") {
             get {
@@ -55,7 +48,7 @@ fun Application.tasksModule() {
                 patch {
                     val taskId = call.requirePathParameter("taskId")
                     val version = call.ifMatchVersion()
-                    val patch = call.receive<TaskPatchRequestDto>()
+                    val patch = call.receive<TaskPatchDto>()
                     call.respondVersion(version + 1, HttpStatusCode.NoContent)
                 }
 

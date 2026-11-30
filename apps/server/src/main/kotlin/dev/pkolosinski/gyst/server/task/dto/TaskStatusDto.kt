@@ -1,4 +1,4 @@
-package dev.pkolosinski.gyst.server.tasks.dto
+package dev.pkolosinski.gyst.server.task.dto
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable

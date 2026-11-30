@@ -118,14 +118,14 @@ interface TaskCardSinceProps {
 
 function TaskCardSince({ selectedDate, task }: TaskCardSinceProps) {
   const { i18n, t } = useTranslation('tasks');
-  if (task.createdOn === undefined || task.createdOn >= selectedDate) {
+  if (task.startedOn >= selectedDate) {
     return null;
   }
   return (
     <span className="inline-flex min-w-0 items-center gap-1 truncate text-xs text-muted-foreground">
       <CalendarClock aria-hidden="true" className="size-3.5" />
       {t('card.since', {
-        date: formatLocalDateShort(task.createdOn, i18n.language),
+        date: formatLocalDateShort(task.startedOn, i18n.language),
       })}
     </span>
   );

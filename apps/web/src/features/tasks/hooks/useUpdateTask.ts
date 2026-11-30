@@ -17,7 +17,7 @@ export const useUpdateTask = () => {
     mutationKey: UPDATE_TASK_KEY,
     scope: TASK_CHANGES_SCOPE,
     mutationFn: ({ id, patch }: UpdateTaskInput) =>
-      tasksApi.updateTask(id, findCachedTask(queryClient, id).revision, patch),
+      tasksApi.updateTask(id, findCachedTask(queryClient, id).version, patch),
     onMutate: async ({ id, patch }) => {
       await queryClient.cancelQueries({ queryKey: LIST_TASKS_KEY });
       const previous = queryClient.getQueriesData<TasksFromDate>({ queryKey: LIST_TASKS_KEY });
@@ -27,10 +27,10 @@ export const useUpdateTask = () => {
       );
       return { previous };
     },
-    onSuccess: ({ id, revision }) =>
+    onSuccess: (version, { id }) =>
       queryClient.setQueriesData<TasksFromDate>(
         { queryKey: LIST_TASKS_KEY },
-        (board) => board && applyTaskPatch(board, id, { revision }),
+        (board) => board && applyTaskPatch(board, id, { version }),
       ),
     onError: (_error, _input, context) => {
       context?.previous.forEach(([queryKey, board]) => queryClient.setQueryData(queryKey, board));

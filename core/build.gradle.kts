@@ -3,7 +3,7 @@ plugins {
 }
 
 dependencies {
+    api(project(":core:common"))
     api(project(":core:habit"))
-    api(project(":core:persistence"))
     api(project(":core:task"))
 }

@@ -18,3 +18,5 @@ choices as active guidance.
 - [Keep Dashboard summaries with their capabilities](capability-owned-dashboard-summaries.md)
 - [Stage the access boundary](stage-access-boundary.md)
 - [Use Couchbase Mobile for future offline Android sync](future-couchbase-mobile-sync.md)
+- [Write code to be deleted](write-code-to-be-deleted.md)
+- [Separate commands and queries: commands in core, queries in the server](cqrs-commands-in-core-queries-in-server.md)

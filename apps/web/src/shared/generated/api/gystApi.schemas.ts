@@ -10,10 +10,11 @@
  *
  * ## Concurrency
  *
- * Every Task has a `revision` that the server increments on each change. The
- * same value is exposed as the strong `ETag` header (`"<revision>"`) on single
- * Task responses. Updating or deleting a Task requires an `If-Match` header
- * containing the revision the client last saw. A stale revision is rejected
+ * Every Task has a `version` that the server increments on each change. The
+ * same value is exposed as the strong `ETag` header (`"<version>"`) on every
+ * successful write. Writes return no body; re-read through `listTasks`.
+ * Updating or deleting a Task requires an `If-Match` header
+ * containing the version the client last saw. A stale version is rejected
  * with `412` and nothing is written, so a newer save is never silently
  * overwritten.
  *
@@ -51,7 +52,8 @@ export interface TaskStep {
 }
 
 /**
- * The fields a user edits on a Task.
+ * The fields a user edits on a Task. `completedOn` must be present when
+ * `status` is `completed` and absent otherwise.
  */
 export interface TaskFields {
   /**
@@ -67,17 +69,16 @@ export interface TaskFields {
   status: TaskStatus;
   /** @minItems 1 */
   steps?: TaskStep[];
+  /** The first day the Task is shown. */
+  startedOn: LocalDate;
+  /** The day the Task was completed. */
+  completedOn?: LocalDate;
 }
 
 /**
- * A Task to create. `createdOn` is the date the user created it on.
- */
-export type NewTask = TaskFields & {
-  createdOn: LocalDate;
-};
-
-/**
- * A partial Task update. At least one property is required.
+ * A partial Task update. At least one property is required. When `status`
+ * is sent, `completedOn` must be sent too when it is `completed`, and
+ * must be absent or `null` otherwise.
  */
 export interface TaskPatch {
   /**
@@ -95,27 +96,21 @@ export interface TaskPatch {
   status?: TaskStatus;
   /** The complete new list of steps; an empty array removes all steps. */
   steps?: TaskStep[];
+  startedOn?: LocalDate;
+  /** The day the Task was completed, or `null` to clear it. */
+  completedOn?: LocalDate | null;
 }
 
 export type Task = TaskFields & {
   id: Ulid;
-  createdOn: LocalDate;
-  /**
-     * The first day the Task is shown: the day it was scheduled, which
-     * is its `createdOn` day until scheduling exists.
-     */
-  startedOn: LocalDate;
-  /**
-     * The day the Task was completed. Present only while `status` is
-     * `completed`; moving the Task to another status removes it.
-     */
-  completedOn?: LocalDate;
+  /** When the server created the Task. */
+  createdAt: string;
   /**
      * Increments on every change. Send it as the strong ETag
-     * (`"<revision>"`) in `If-Match` when updating or deleting.
+     * (`"<version>"`) in `If-Match` when updating or deleting.
      * @minimum 1
      */
-  revision: number;
+  version: number;
 };
 
 export type ProblemViolationsItem = {
@@ -136,9 +131,15 @@ export interface Problem {
 }
 
 /**
- * The Task was updated.
+ * The Task was updated. The body is empty; `ETag` carries its new
+ * version. Re-read through `listTasks`.
  */
-export type TaskUpdatedResponse = Task;
+export type TaskUpdatedResponse = void;
+
+/**
+ * An unexpected server error. Nothing is assumed saved.
+ */
+export type InternalErrorResponse = Problem;
 
 /**
  * The request is malformed or a value is invalid.
@@ -151,7 +152,7 @@ export type BadRequestResponse = Problem;
 export type NotFoundResponse = Problem;
 
 /**
- * The Task changed since the revision in `If-Match`. Nothing was written.
+ * The Task changed since the version in `If-Match`. Nothing was written.
  */
 export type PreconditionFailedResponse = Problem;
 
@@ -170,7 +171,7 @@ export type FromParameter = LocalDate;
 export type ToParameter = LocalDate;
 
 /**
- * The Task's last seen revision as a strong ETag, for example `"3"`.
+ * The Task's last seen version as a strong ETag, for example `"3"`.
  */
 export type IfMatchParameter = string;
 

@@ -10,10 +10,11 @@
  *
  * ## Concurrency
  *
- * Every Task has a `revision` that the server increments on each change. The
- * same value is exposed as the strong `ETag` header (`"<revision>"`) on single
- * Task responses. Updating or deleting a Task requires an `If-Match` header
- * containing the revision the client last saw. A stale revision is rejected
+ * Every Task has a `version` that the server increments on each change. The
+ * same value is exposed as the strong `ETag` header (`"<version>"`) on every
+ * successful write. Writes return no body; re-read through `listTasks`.
+ * Updating or deleting a Task requires an `If-Match` header
+ * containing the version the client last saw. A stale version is rejected
  * with `412` and nothing is written, so a newer save is never silently
  * overwritten.
  *
@@ -21,8 +22,8 @@
  */
 import type {
   BadRequestResponse,
+  InternalErrorResponse,
   ListTasksParams,
-  NewTask,
   NotFoundResponse,
   PreconditionFailedResponse,
   PreconditionRequiredResponse,
@@ -46,6 +47,11 @@ export type listTasksResponse400 = {
   status: 400
 }
 
+export type listTasksResponse500 = {
+  data: InternalErrorResponse
+  status: 500
+}
+
 export type listTasksResponse503 = {
   data: ServiceUnavailableResponse
   status: 503
@@ -54,7 +60,7 @@ export type listTasksResponse503 = {
 export type listTasksResponseSuccess = (listTasksResponse200) & {
   headers: Headers;
 };
-export type listTasksResponseError = (listTasksResponse400 | listTasksResponse503) & {
+export type listTasksResponseError = (listTasksResponse400 | listTasksResponse500 | listTasksResponse503) & {
   headers: Headers;
 };
 
@@ -80,8 +86,7 @@ export const getListTasksUrl = (params: ListTasksParams,) => {
  * (inclusive). A Task is shown from its `startedOn` day until its
  * `completedOn` day, or indefinitely while it is not completed. So the
  * result holds every Task that started on or before `to` and is either
- * not completed or was completed on or after `from`. Until scheduling
- * exists, `startedOn` equals `createdOn`.
+ * not completed or was completed on or after `from`.
  * @summary List the Tasks shown in a date range
  */
 export const listTasks = async (params: ListTasksParams, options?: RequestInit): Promise<listTasksResponse> => {
@@ -104,13 +109,18 @@ export const listTasks = async (params: ListTasksParams, options?: RequestInit):
 
 
 export type createTaskResponse201 = {
-  data: Task
+  data: void
   status: 201
 }
 
 export type createTaskResponse400 = {
   data: BadRequestResponse
   status: 400
+}
+
+export type createTaskResponse500 = {
+  data: InternalErrorResponse
+  status: 500
 }
 
 export type createTaskResponse503 = {
@@ -121,7 +131,7 @@ export type createTaskResponse503 = {
 export type createTaskResponseSuccess = (createTaskResponse201) & {
   headers: Headers;
 };
-export type createTaskResponseError = (createTaskResponse400 | createTaskResponse503) & {
+export type createTaskResponseError = (createTaskResponse400 | createTaskResponse500 | createTaskResponse503) & {
   headers: Headers;
 };
 
@@ -138,7 +148,7 @@ export const getCreateTaskUrl = () => {
 /**
  * @summary Create a Task
  */
-export const createTask = async (newTask: NewTask, options?: RequestInit): Promise<createTaskResponse> => {
+export const createTask = async (taskFields: TaskFields, options?: RequestInit): Promise<createTaskResponse> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
     if (!h) return {};
@@ -159,21 +169,21 @@ const res = await fetch(getCreateTaskUrl(),
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(newTask)
+    body: JSON.stringify(taskFields)
   }
 )
 
 
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
 
-  const data: createTaskResponse['data'] = body ? JSON.parse(body) : {}
+  const data: createTaskResponse['data'] = body ? JSON.parse(body) : undefined
   return { data, status: res.status, headers: res.headers } as createTaskResponse
 }
 
 
-export type replaceTaskResponse200 = {
+export type replaceTaskResponse204 = {
   data: TaskUpdatedResponse
-  status: 200
+  status: 204
 }
 
 export type replaceTaskResponse400 = {
@@ -196,15 +206,20 @@ export type replaceTaskResponse428 = {
   status: 428
 }
 
+export type replaceTaskResponse500 = {
+  data: InternalErrorResponse
+  status: 500
+}
+
 export type replaceTaskResponse503 = {
   data: ServiceUnavailableResponse
   status: 503
 }
 
-export type replaceTaskResponseSuccess = (replaceTaskResponse200) & {
+export type replaceTaskResponseSuccess = (replaceTaskResponse204) & {
   headers: Headers;
 };
-export type replaceTaskResponseError = (replaceTaskResponse400 | replaceTaskResponse404 | replaceTaskResponse412 | replaceTaskResponse428 | replaceTaskResponse503) & {
+export type replaceTaskResponseError = (replaceTaskResponse400 | replaceTaskResponse404 | replaceTaskResponse412 | replaceTaskResponse428 | replaceTaskResponse500 | replaceTaskResponse503) & {
   headers: Headers;
 };
 
@@ -219,8 +234,8 @@ export const getReplaceTaskUrl = (taskId: string,) => {
 }
 
 /**
- * Replaces title, description, status, and steps. An omitted `description`
- * or `steps` clears it. `id` and `createdOn` never change.
+ * Replaces all editable fields. An omitted `description`, `steps`, or
+ * `completedOn` clears it. `id` and `createdAt` never change.
  * @summary Replace the editable fields of a Task
  */
 export const replaceTask = async (taskId: string,
@@ -257,9 +272,9 @@ const res = await fetch(getReplaceTaskUrl(taskId),
 }
 
 
-export type updateTaskResponse200 = {
+export type updateTaskResponse204 = {
   data: TaskUpdatedResponse
-  status: 200
+  status: 204
 }
 
 export type updateTaskResponse400 = {
@@ -282,15 +297,20 @@ export type updateTaskResponse428 = {
   status: 428
 }
 
+export type updateTaskResponse500 = {
+  data: InternalErrorResponse
+  status: 500
+}
+
 export type updateTaskResponse503 = {
   data: ServiceUnavailableResponse
   status: 503
 }
 
-export type updateTaskResponseSuccess = (updateTaskResponse200) & {
+export type updateTaskResponseSuccess = (updateTaskResponse204) & {
   headers: Headers;
 };
-export type updateTaskResponseError = (updateTaskResponse400 | updateTaskResponse404 | updateTaskResponse412 | updateTaskResponse428 | updateTaskResponse503) & {
+export type updateTaskResponseError = (updateTaskResponse400 | updateTaskResponse404 | updateTaskResponse412 | updateTaskResponse428 | updateTaskResponse500 | updateTaskResponse503) & {
   headers: Headers;
 };
 
@@ -349,6 +369,11 @@ export type deleteTaskResponse204 = {
   status: 204
 }
 
+export type deleteTaskResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
 export type deleteTaskResponse412 = {
   data: PreconditionFailedResponse
   status: 412
@@ -359,6 +384,11 @@ export type deleteTaskResponse428 = {
   status: 428
 }
 
+export type deleteTaskResponse500 = {
+  data: InternalErrorResponse
+  status: 500
+}
+
 export type deleteTaskResponse503 = {
   data: ServiceUnavailableResponse
   status: 503
@@ -367,7 +397,7 @@ export type deleteTaskResponse503 = {
 export type deleteTaskResponseSuccess = (deleteTaskResponse204) & {
   headers: Headers;
 };
-export type deleteTaskResponseError = (deleteTaskResponse412 | deleteTaskResponse428 | deleteTaskResponse503) & {
+export type deleteTaskResponseError = (deleteTaskResponse404 | deleteTaskResponse412 | deleteTaskResponse428 | deleteTaskResponse500 | deleteTaskResponse503) & {
   headers: Headers;
 };
 

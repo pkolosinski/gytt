@@ -11,10 +11,11 @@ info:
 
     ## Concurrency
 
-    Every Task has a `revision` that the server increments on each change. The
-    same value is exposed as the strong `ETag` header (`"<revision>"`) on single
-    Task responses. Updating or deleting a Task requires an `If-Match` header
-    containing the revision the client last saw. A stale revision is rejected
+    Every Task has a `version` that the server increments on each change. The
+    same value is exposed as the strong `ETag` header (`"<version>"`) on every
+    successful write. Writes return no body; re-read through `listTasks`.
+    Updating or deleting a Task requires an `If-Match` header
+    containing the version the client last saw. A stale version is rejected
     with `412` and nothing is written, so a newer save is never silently
     overwritten.
 servers:
@@ -34,8 +35,7 @@ paths:
         (inclusive). A Task is shown from its `startedOn` day until its
         `completedOn` day, or indefinitely while it is not completed. So the
         result holds every Task that started on or before `to` and is either
-        not completed or was completed on or after `from`. Until scheduling
-        exists, `startedOn` equals `createdOn`.
+        not completed or was completed on or after `from`.
       parameters:
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
@@ -55,6 +55,8 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+        "500":
+          $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
     post:
@@ -66,10 +68,12 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/NewTask"
+              $ref: "#/components/schemas/TaskFields"
       responses:
         "201":
-          description: The Task was created.
+          description: |
+            The Task was created. The body is empty; `ETag` carries its first
+            version and `Location` its URL. Re-read through `listTasks`.
           headers:
             ETag:
               $ref: "#/components/headers/ETag"
@@ -77,12 +81,10 @@ paths:
               description: URL of the created Task.
               schema:
                 type: string
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Task"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "500":
+          $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
   /tasks/{taskId}:
@@ -93,8 +95,8 @@ paths:
       tags: [Tasks]
       summary: Replace the editable fields of a Task
       description: |
-        Replaces title, description, status, and steps. An omitted `description`
-        or `steps` clears it. `id` and `createdOn` never change.
+        Replaces all editable fields. An omitted `description`, `steps`, or
+        `completedOn` clears it. `id` and `createdAt` never change.
       parameters:
         - $ref: "#/components/parameters/IfMatch"
       requestBody:
@@ -104,7 +106,7 @@ paths:
             schema:
               $ref: "#/components/schemas/TaskFields"
       responses:
-        "200":
+        "204":
           $ref: "#/components/responses/TaskUpdated"
         "400":
           $ref: "#/components/responses/BadRequest"
@@ -114,6 +116,8 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
+        "500":
+          $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
     patch:
@@ -133,7 +137,7 @@ paths:
             schema:
               $ref: "#/components/schemas/TaskPatch"
       responses:
-        "200":
+        "204":
           $ref: "#/components/responses/TaskUpdated"
         "400":
           $ref: "#/components/responses/BadRequest"
@@ -143,6 +147,8 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
+        "500":
+          $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
     delete:
@@ -154,10 +160,14 @@ paths:
       responses:
         "204":
           description: The Task was deleted.
+        "404":
+          $ref: "#/components/responses/NotFound"
         "412":
           $ref: "#/components/responses/PreconditionFailed"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
+        "500":
+          $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 components:
@@ -186,26 +196,30 @@ components:
       name: If-Match
       in: header
       required: true
-      description: The Task's last seen revision as a strong ETag, for example `"3"`.
+      description: The Task's last seen version as a strong ETag, for example `"3"`.
       schema:
         type: string
         pattern: '^"[0-9]+"$'
   headers:
     ETag:
-      description: The Task's current revision as a strong ETag, for example `"3"`.
+      description: The Task's current version as a strong ETag, for example `"3"`.
       schema:
         type: string
         pattern: '^"[0-9]+"$'
   responses:
     TaskUpdated:
-      description: The Task was updated.
+      description: |
+        The Task was updated. The body is empty; `ETag` carries its new
+        version. Re-read through `listTasks`.
       headers:
         ETag:
           $ref: "#/components/headers/ETag"
+    InternalError:
+      description: An unexpected server error. Nothing is assumed saved.
       content:
-        application/json:
+        application/problem+json:
           schema:
-            $ref: "#/components/schemas/Task"
+            $ref: "#/components/schemas/Problem"
     BadRequest:
       description: The request is malformed or a value is invalid.
       content:
@@ -219,7 +233,7 @@ components:
           schema:
             $ref: "#/components/schemas/Problem"
     PreconditionFailed:
-      description: The Task changed since the revision in `If-Match`. Nothing was written.
+      description: The Task changed since the version in `If-Match`. Nothing was written.
       content:
         application/problem+json:
           schema:
@@ -264,8 +278,10 @@ components:
           type: boolean
     TaskFields:
       type: object
-      description: The fields a user edits on a Task.
-      required: [title, status]
+      description: |
+        The fields a user edits on a Task. `completedOn` must be present when
+        `status` is `completed` and absent otherwise.
+      required: [title, status, startedOn]
       properties:
         title:
           type: string
@@ -282,18 +298,18 @@ components:
           minItems: 1
           items:
             $ref: "#/components/schemas/TaskStep"
-    NewTask:
-      description: A Task to create. `createdOn` is the date the user created it on.
-      allOf:
-        - $ref: "#/components/schemas/TaskFields"
-        - type: object
-          required: [createdOn]
-          properties:
-            createdOn:
-              $ref: "#/components/schemas/LocalDate"
+        startedOn:
+          $ref: "#/components/schemas/LocalDate"
+          description: The first day the Task is shown.
+        completedOn:
+          $ref: "#/components/schemas/LocalDate"
+          description: The day the Task was completed.
     TaskPatch:
       type: object
-      description: A partial Task update. At least one property is required.
+      description: |
+        A partial Task update. At least one property is required. When `status`
+        is sent, `completedOn` must be sent too when it is `completed`, and
+        must be absent or `null` otherwise.
       minProperties: 1
       properties:
         title:
@@ -312,32 +328,31 @@ components:
           description: The complete new list of steps; an empty array removes all steps.
           items:
             $ref: "#/components/schemas/TaskStep"
+        startedOn:
+          $ref: "#/components/schemas/LocalDate"
+        completedOn:
+          description: The day the Task was completed, or `null` to clear it.
+          oneOf:
+            - $ref: "#/components/schemas/LocalDate"
+            - type: "null"
     Task:
       allOf:
         - $ref: "#/components/schemas/TaskFields"
         - type: object
-          required: [id, createdOn, startedOn, revision]
+          required: [id, createdAt, version]
           properties:
             id:
               $ref: "#/components/schemas/Ulid"
-            createdOn:
-              $ref: "#/components/schemas/LocalDate"
-            startedOn:
-              $ref: "#/components/schemas/LocalDate"
-              description: |
-                The first day the Task is shown: the day it was scheduled, which
-                is its `createdOn` day until scheduling exists.
-            completedOn:
-              $ref: "#/components/schemas/LocalDate"
-              description: |
-                The day the Task was completed. Present only while `status` is
-                `completed`; moving the Task to another status removes it.
-            revision:
+            createdAt:
+              type: string
+              format: date-time
+              description: When the server created the Task.
+            version:
               type: integer
               minimum: 1
               description: |
                 Increments on every change. Send it as the strong ETag
-                (`"<revision>"`) in `If-Match` when updating or deleting.
+                (`"<version>"`) in `If-Match` when updating or deleting.
     Problem:
       type: object
       description: An error response in the shape of RFC 9457 problem details.

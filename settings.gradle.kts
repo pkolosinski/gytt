@@ -11,7 +11,7 @@ rootProject.name = "gyst"
 include(
     "apps:server",
     "core",
+    "core:common",
     "core:habit",
-    "core:persistence",
     "core:task",
 )

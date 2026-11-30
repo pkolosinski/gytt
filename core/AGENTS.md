@@ -6,7 +6,7 @@
 core/
 ├── habit/       Habit domain
 ├── task/        Task domain
-└── persistence/ Shared persistence abstractions
+└── common/      Capability-neutral data-access types
 ```
 
 ## Rules
@@ -17,7 +17,8 @@ core/
 - Core may orchestrate capability behavior through narrow, injected ports. Keep concrete I/O,
   persistence implementations, frameworks, transport, and infrastructure in `apps/`; core must not
   depend on them.
-- Each submodule owns one capability.
+- Each submodule owns one capability's commands and domain rules. Read-only queries live as slices
+  in `apps/server`, not in core.
 - Keep implementation declarations `internal` by default and expose one intentional public facade
   per submodule.
 - Use Arrow `Either` consistently for expected domain failures; reserve exceptions for exceptional

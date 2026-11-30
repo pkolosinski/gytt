@@ -1,7 +1,5 @@
 package dev.pkolosinski.gyst.core.task
 
-import arrow.core.None
-import arrow.core.Option
 import arrow.core.getOrElse
 import java.time.Instant
 import java.time.LocalDate
@@ -35,17 +33,11 @@ data class TaskDetails(
         description = patch.description.getOrElse { this.description },
         status = patch.status.getOrElse { this.status },
         steps = patch.steps.getOrElse { this.steps },
+        startedOn = patch.startedOn.getOrElse { this.startedOn },
+        completedOn = patch.completedOn.getOrElse { this.completedOn },
     )
 }
 
 enum class TaskStatus { TODO, IN_PROGRESS, COMPLETED, ARCHIVED }
 
 data class TaskStep(val text: String, val completed: Boolean)
-
-/** A partial update: `arrow.core.None` leaves a part unchanged. */
-data class TaskPatch(
-    val title: Option<String> = None,
-    val description: Option<String?> = None,
-    val status: Option<TaskStatus> = None,
-    val steps: Option<List<TaskStep>> = None,
-)

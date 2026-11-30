@@ -4,93 +4,52 @@ import arrow.core.Some
 import io.kotest.assertions.arrow.core.shouldBeLeft
 import io.kotest.assertions.arrow.core.shouldBeRight
 import io.kotest.core.spec.style.ShouldSpec
-import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
 import java.time.Instant
 import java.time.LocalDate
 
 class TasksSpec : ShouldSpec({
     val now = Instant.parse("2024-01-01T00:00:00Z")
-    val id = TaskId("task-1")
-    val allTimeRange = DateRange(from = LocalDate.MIN, to = LocalDate.MAX)
     var nextId = 0
-    val store = InMemoryTaskStore()
+    val store = InMemoryTaskWriteStore()
     val facade = taskFacade(
         store,
         idGenerator = { TaskId("task-${++nextId}") },
     )
 
+    suspend fun create(details: TaskDetails = aTaskDetails()): TaskCommandResult =
+        facade.create(details, now).shouldBeRight()
+
     beforeEach {
-        store.clear()
+        store.cleanUp()
         nextId = 0
     }
 
     context("create") {
-        should("create a new task") {
+        should("store a new task at version 1 and report its identity") {
             val input = aTaskDetails()
 
-            val createdTask = facade.create(input, now).shouldBeRight()
+            val written = facade.create(input, now).shouldBeRight()
 
-            with(createdTask) {
-                this.id shouldBe id
-                this.details shouldBe input
-                this.createdAt shouldBe now
-                this.version shouldBe 1L
-            }
+            written shouldBe TaskCommandResult(TaskId("task-1"), 1L)
+            store.stored(written.id) shouldBe Task(written.id, input, now, 1L)
         }
 
-        should("make the created task visible through list") {
-            val createdTask = facade.create(aTaskDetails(), now).shouldBeRight()
+        should("report Unexpected when the generated ID is already used") {
+            val first = create(aTaskDetails(title = "first"))
+            nextId = 0
 
-            facade.list(allTimeRange) shouldBe listOf(createdTask)
-        }
-    }
+            facade.create(aTaskDetails(title = "second"), now).shouldBeLeft()
+                .shouldBeInstanceOf<TaskError.Unexpected>()
 
-    context("list") {
-        should(
-            "include tasks on the date boundaries and exclude tasks outside the range or archived",
-        ) {
-            val from = LocalDate.of(2024, 1, 10)
-            val to = LocalDate.of(2024, 1, 20)
-
-            val startsOnTo = facade.create(
-                aTaskDetails(startedOn = to),
-                now,
-            ).shouldBeRight()
-            facade.create(
-                aTaskDetails(startedOn = to.plusDays(1)),
-                now,
-            ).shouldBeRight()
-            val completesOnFrom = facade.create(
-                aTaskDetails(
-                    status = TaskStatus.COMPLETED,
-                    startedOn = from.minusDays(1),
-                    completedOn = from,
-                ),
-                now,
-            ).shouldBeRight()
-            facade.create(
-                aTaskDetails(
-                    status = TaskStatus.COMPLETED,
-                    startedOn = from.minusDays(2),
-                    completedOn = from.minusDays(1),
-                ),
-                now,
-            ).shouldBeRight()
-            facade.create(
-                aTaskDetails(status = TaskStatus.ARCHIVED, startedOn = from),
-                now,
-            ).shouldBeRight()
-
-            facade.list(DateRange(from, to)).map { it.id }.toSet() shouldBe
-                setOf(startsOnTo.id, completesOnFrom.id)
+            store.stored(first.id)?.details?.title shouldBe "first"
         }
     }
 
     context("update") {
-        should("replace task details, increment version, and expose the update through list") {
-            val originalDetails = aTaskDetails(title = "original")
-            val createdTask = facade.create(originalDetails, now).shouldBeRight()
+        should("replace task details and increment the version") {
+            val created = create(aTaskDetails(title = "original"))
             val updatedDetails = aTaskDetails(
                 title = "updated",
                 status = TaskStatus.COMPLETED,
@@ -98,41 +57,76 @@ class TasksSpec : ShouldSpec({
                 completedOn = LocalDate.of(2024, 1, 3),
             )
 
-            val updatedTask = facade.update(
-                createdTask.id,
-                createdTask.version,
-                updatedDetails,
-            ).shouldBeRight()
+            val written = facade.update(created.id, created.version, updatedDetails).shouldBeRight()
 
-            updatedTask shouldBe createdTask.copy(
-                details = updatedDetails,
-                version = createdTask.version + 1,
-            )
-            facade.list(allTimeRange) shouldBe listOf(updatedTask)
+            written shouldBe TaskCommandResult(created.id, created.version + 1)
+            store.stored(created.id) shouldBe Task(created.id, updatedDetails, now, 2L)
         }
 
         should("return NotFound for a missing task") {
             val missingId = TaskId("missing")
 
-            facade.update(missingId, 1L, aTaskDetails()).shouldBeLeft() shouldBe
-                TaskError.NotFound(missingId)
+            facade.update(missingId, 1L, aTaskDetails())
+                .shouldBeLeft(TaskError.NotFound(missingId))
         }
 
-        should("reject a stale version without changing the visible task") {
-            val createdTask = facade.create(aTaskDetails(), now).shouldBeRight()
-            val currentTask = facade.update(
-                createdTask.id,
-                createdTask.version,
-                aTaskDetails(title = "current"),
-            ).shouldBeRight()
+        should("reject a stale version without changing the task") {
+            val created = create()
+            facade.update(created.id, created.version, aTaskDetails(title = "current"))
+                .shouldBeRight()
 
-            facade.update(
-                createdTask.id,
-                createdTask.version,
-                aTaskDetails(title = "stale"),
-            ).shouldBeLeft() shouldBe TaskError.RevisionMismatch(createdTask.id)
+            facade.update(created.id, created.version, aTaskDetails(title = "stale"))
+                .shouldBeLeft(TaskError.VersionMismatch(created.id))
 
-            facade.list(allTimeRange) shouldBe listOf(currentTask)
+            store.stored(created.id)?.details?.title shouldBe "current"
+        }
+
+        should("reject a concurrent write even when it did not increment the task version") {
+            // given a task
+            val created = create()
+
+            // and a concurrent write that keeps the version but changes the stored task
+            val concurrentTask = store.stored(created.id)!!.let {
+                it.copy(details = it.details.copy(title = "concurrent"))
+            }
+            store.beforeWrite = {
+                store.beforeWrite = {}
+                val snapshot = store.findForUpdate(created.id).shouldBeRight()
+                store.replace(snapshot, concurrentTask).shouldBeRight()
+            }
+
+            // when
+            val result = facade.update(created.id, created.version, aTaskDetails(title = "lost"))
+
+            // then
+            result.shouldBeLeft(TaskError.VersionMismatch(created.id))
+            store.stored(created.id) shouldBe concurrentTask
+        }
+
+        should("return NotFound for an archived task") {
+            val created = create()
+            val archived = facade.archive(created.id, created.version).shouldBeRight()
+
+            facade.update(created.id, archived.version, aTaskDetails())
+                .shouldBeLeft(TaskError.NotFound(created.id))
+        }
+
+        should("prefer NotFound over VersionMismatch for an archived task") {
+            val created = create()
+            facade.archive(created.id, created.version).shouldBeRight()
+
+            facade.update(created.id, created.version, aTaskDetails())
+                .shouldBeLeft(TaskError.NotFound(created.id))
+        }
+
+        should("return NotFound when the task disappears before the write") {
+            val created = create()
+            store.beforeWrite = { store.cleanUp() }
+
+            facade.update(created.id, created.version, aTaskDetails(title = "unsaved"))
+                .shouldBeLeft(TaskError.NotFound(created.id))
+
+            store.storedCount() shouldBe 0
         }
     }
 
@@ -145,12 +139,12 @@ class TasksSpec : ShouldSpec({
                 steps = listOf(TaskStep("existing", completed = false)),
                 startedOn = LocalDate.of(2024, 1, 1),
             )
-            val createdTask = facade.create(originalDetails, now).shouldBeRight()
+            val created = create(originalDetails)
             val updatedSteps = listOf(TaskStep("updated", completed = true))
 
-            val patchedTask = facade.patch(
-                createdTask.id,
-                createdTask.version,
+            val written = facade.patch(
+                created.id,
+                created.version,
                 TaskPatch(
                     title = Some("patched"),
                     status = Some(TaskStatus.IN_PROGRESS),
@@ -158,43 +152,153 @@ class TasksSpec : ShouldSpec({
                 ),
             ).shouldBeRight()
 
-            patchedTask.details shouldBe originalDetails.copy(
-                title = "patched",
-                status = TaskStatus.IN_PROGRESS,
-                steps = updatedSteps,
+            written shouldBe TaskCommandResult(created.id, created.version + 1)
+            store.stored(created.id) shouldBe Task(
+                created.id,
+                originalDetails.copy(
+                    title = "patched",
+                    status = TaskStatus.IN_PROGRESS,
+                    steps = updatedSteps,
+                ),
+                now,
+                2L,
             )
-            patchedTask.version shouldBe createdTask.version + 1
-            facade.list(allTimeRange) shouldBe listOf(patchedTask)
+        }
+
+        should("change the start and completion days") {
+            val created = create(aTaskDetails(startedOn = LocalDate.of(2024, 1, 1)))
+
+            facade.patch(
+                created.id,
+                created.version,
+                TaskPatch(
+                    status = Some(TaskStatus.COMPLETED),
+                    startedOn = Some(LocalDate.of(2024, 1, 2)),
+                    completedOn = Some(LocalDate.of(2024, 1, 5)),
+                ),
+            ).shouldBeRight()
+
+            store.stored(created.id)?.details?.let {
+                it.startedOn shouldBe LocalDate.of(2024, 1, 2)
+                it.completedOn shouldBe LocalDate.of(2024, 1, 5)
+            }
         }
 
         should("clear description when the patch explicitly supplies null") {
             val originalDetails = aTaskDetails(description = "to be cleared")
-            val createdTask = facade.create(originalDetails, now).shouldBeRight()
+            val created = create(originalDetails)
 
-            val patchedTask = facade.patch(
-                createdTask.id,
-                createdTask.version,
-                TaskPatch(description = Some<String?>(null)),
-            ).shouldBeRight()
+            facade.patch(created.id, created.version, TaskPatch(description = Some(null)))
+                .shouldBeRight()
 
-            patchedTask.details shouldBe originalDetails.copy(description = null)
-            patchedTask.version shouldBe createdTask.version + 1
-            facade.list(allTimeRange) shouldBe listOf(patchedTask)
+            store.stored(created.id)?.details shouldBe originalDetails.copy(description = null)
+        }
+
+        should("return NotFound for an archived task") {
+            val created = create()
+            val archived = facade.archive(created.id, created.version).shouldBeRight()
+
+            facade.patch(created.id, archived.version, TaskPatch(title = Some("patched")))
+                .shouldBeLeft(TaskError.NotFound(created.id))
+        }
+
+        should("reject a stale version without changing the task") {
+            val created = create()
+            facade.patch(created.id, created.version, TaskPatch(title = Some("current")))
+                .shouldBeRight()
+
+            facade.patch(created.id, created.version, TaskPatch(title = Some("stale")))
+                .shouldBeLeft(TaskError.VersionMismatch(created.id))
+
+            store.stored(created.id)?.details?.title shouldBe "current"
+        }
+
+        should("ignore an empty patch, keep the version, and write nothing") {
+            val created = create()
+            store.beforeWrite = { error("must not write") }
+
+            facade.patch(created.id, created.version, TaskPatch()).shouldBeRight(created)
+
+            store.stored(created.id)?.version shouldBe created.version
+        }
+
+        should("reject an empty patch with a stale version") {
+            val created = create()
+            facade.patch(created.id, created.version, TaskPatch(title = Some("current")))
+                .shouldBeRight()
+
+            facade.patch(created.id, created.version, TaskPatch())
+                .shouldBeLeft(TaskError.VersionMismatch(created.id))
         }
     }
 
     context("archive") {
-        should("archive existing task, so it is no longer listed") {
-            val input = aTaskDetails()
-            val createdTask = facade.create(input, now).shouldBeRight()
+        should("archive the task and increment the version") {
+            val created = create()
 
-            facade.archive(createdTask.id).shouldBeRight()
+            val written = facade.archive(created.id, created.version).shouldBeRight()
 
-            facade.list(allTimeRange).shouldBeEmpty()
+            written shouldBe TaskCommandResult(created.id, created.version + 1)
+            store.stored(created.id)?.details shouldBe
+                aTaskDetails().copy(status = TaskStatus.ARCHIVED)
         }
 
-        should("do nothing if task does not exist") {
-            facade.archive(TaskId("non-existent")).shouldBeRight()
+        should("return NotFound for a missing task") {
+            val missingId = TaskId("missing")
+
+            facade.archive(missingId, 1L).shouldBeLeft(TaskError.NotFound(missingId))
+        }
+
+        should("return NotFound for an already archived task") {
+            val created = create()
+            val archived = facade.archive(created.id, created.version).shouldBeRight()
+
+            facade.archive(created.id, archived.version)
+                .shouldBeLeft(TaskError.NotFound(created.id))
+        }
+
+        should("reject a stale version without archiving the task") {
+            val created = create()
+            facade.update(created.id, created.version, aTaskDetails(title = "current"))
+                .shouldBeRight()
+
+            facade.archive(created.id, created.version)
+                .shouldBeLeft(TaskError.VersionMismatch(created.id))
+
+            store.stored(created.id)?.details?.status shouldBe TaskStatus.TODO
+        }
+    }
+
+    context("storage failures") {
+        should("report StorageUnavailable when creating fails") {
+            store.ioFail = true
+
+            facade.create(aTaskDetails(), now).shouldBeLeft()
+                .shouldBeInstanceOf<TaskError.StorageUnavailable>()
+        }
+
+        should("report StorageUnavailable when reading a task for update fails") {
+            val created = create()
+            store.ioFail = true
+
+            facade.update(created.id, created.version, aTaskDetails()).shouldBeLeft()
+                .shouldBeInstanceOf<TaskError.StorageUnavailable>()
+        }
+
+        should("report StorageUnavailable when writing an update fails and keep the task") {
+            // given a task
+            val created = create()
+
+            // and a store that fails on write
+            store.beforeWrite = { store.ioFail = true }
+
+            // when
+            val result = facade.update(created.id, created.version, aTaskDetails(title = "unsaved"))
+
+            // then
+            result.shouldBeLeft().shouldBeInstanceOf<TaskError.StorageUnavailable>()
+            store.ioFail = false
+            store.stored(created.id)?.details?.title shouldBe "title"
         }
     }
 })

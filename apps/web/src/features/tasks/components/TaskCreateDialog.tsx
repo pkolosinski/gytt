@@ -37,7 +37,7 @@ export function TaskCreateDialog({ selectedDate, status, onClose }: Props) {
       isError={isError}
       isPending={isPending}
       onClose={close}
-      onSubmit={(fields) => mutate({ ...fields, createdOn: selectedDate }, { onSuccess: close })}
+      onSubmit={(fields) => mutate({ ...fields, startedOn: selectedDate }, { onSuccess: close })}
       open={status !== null}
       submitLabel={t('editor.create')}
     />

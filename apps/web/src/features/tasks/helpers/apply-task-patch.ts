@@ -13,7 +13,7 @@ import {
 export const applyTaskPatch = (
   board: TasksFromDate,
   id: string,
-  patch: TaskPatch & Pick<Partial<TaskListItem>, 'revision'>,
+  patch: TaskPatch & Pick<Partial<TaskListItem>, 'version'>,
 ): TasksFromDate => {
   const task = TASK_STATUSES.flatMap((status) => board[status]).find((item) => item.id === id);
   if (task === undefined) {

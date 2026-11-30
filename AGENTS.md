@@ -6,7 +6,9 @@ consistency.
 ## Ground rules
 
 - Preserve GYST's private, local-first product boundary.
--
+- Write code to be deleted: when requirements change, delete and rewrite the affected slice rather
+  than adapting it. Keep slices small and their coupling explicit. Persisted data and published
+  contracts are exempt; see [`docs/decisions/write-code-to-be-deleted.md`](docs/decisions/write-code-to-be-deleted.md).
 -
 
 ## Project context
@@ -18,8 +20,8 @@ consistency.
 ## Repository structure
 
 - `apps/` contains deployable applications: `server/` and `web/`.
-- `core/` contains capability modules such as `habit/`, `task/`, and shared
-  persistence code.
+- `core/` contains capability modules such as `habit/` and `task/`, and `common/` with
+  capability-neutral data-access types.
 - `build-logic/` contains Gradle convention plugins and build configuration.
 - `docs/` contains concise product and technology context and durable decisions.
 

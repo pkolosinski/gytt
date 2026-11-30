@@ -29,8 +29,8 @@
 - **Tests and checks:** Kotest, Testcontainers for Couchbase integration
   coverage, and ktlint.
 - **Organization:** `apps/server` owns HTTP and runtime integration. `core/`
-  contains separate Task and Habit capability modules and shared persistence
-  code. Domain behavior is intended to be independent of Ktor and Couchbase;
+  contains separate Task and Habit capability modules and capability-neutral
+  data-access types. Domain behavior is intended to be independent of Ktor and Couchbase;
   application code supplies transport and persistence integrations.
 
 ### Runtime and service boundary
@@ -57,8 +57,12 @@ separate copy of either capability's domain state. Day-based Habit occurrences
 are composed into the Tasks experience without merging the Tasks and Habits
 domains.
 
-The intended request path is browser UI → same-origin HTTP API → Ktor
-application boundary → capability facade → persistence adapter. The browser
+The intended request path for writes is browser UI → same-origin HTTP API →
+Ktor application boundary → capability facade → persistence adapter. Reads go
+from the Ktor boundary directly to a capability's read-only query slice in the
+server, over the same stored documents; see
+[`decisions/cqrs-commands-in-core-queries-in-server.md`](decisions/cqrs-commands-in-core-queries-in-server.md).
+The browser
 owns presentation and unsaved drafts, while durable product state belongs to
 the server and database. OpenAPI is intended to be the canonical HTTP contract;
 the web client is generated from it, and feature-owned adapters translate

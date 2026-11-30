@@ -8,7 +8,7 @@ export const useDeleteTask = () => {
   const queryClient = useQueryClient();
   return useMutation({
     scope: TASK_CHANGES_SCOPE,
-    mutationFn: (id: string) => tasksApi.deleteTask(id, findCachedTask(queryClient, id).revision),
+    mutationFn: (id: string) => tasksApi.deleteTask(id, findCachedTask(queryClient, id).version),
     onSettled: () => queryClient.invalidateQueries({ queryKey: LIST_TASKS_KEY }),
   });
 };

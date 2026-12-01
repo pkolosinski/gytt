@@ -1,12 +1,8 @@
 @file:UseSerializers(InstantSerializer::class, LocalDateSerializer::class)
 
-package dev.pkolosinski.gyst.server.task
+package dev.pkolosinski.gyst.server.task.command
 
-import dev.pkolosinski.gyst.core.task.Task
-import dev.pkolosinski.gyst.core.task.TaskDetails
-import dev.pkolosinski.gyst.core.task.TaskId
 import dev.pkolosinski.gyst.core.task.TaskStatus
-import dev.pkolosinski.gyst.core.task.TaskStep
 import dev.pkolosinski.gyst.server.shared.InstantSerializer
 import dev.pkolosinski.gyst.server.shared.LocalDateSerializer
 import kotlinx.serialization.SerialName
@@ -47,33 +43,13 @@ internal enum class TaskStatusDocument(val domain: TaskStatus) {
 
     @SerialName("archived")
     ARCHIVED(TaskStatus.ARCHIVED),
+    ;
+
+    companion object {
+        fun fromDomain(domain: TaskStatus): TaskStatusDocument =
+            entries.first { it.domain == domain }
+    }
 }
 
 @Serializable
 internal data class TaskStepDocument(val name: String, val completed: Boolean)
-
-internal fun Task.toDocument() = TaskDocument(
-    id = id.value,
-    createdAt = createdAt,
-    version = version,
-    title = details.title,
-    description = details.description,
-    status = TaskStatusDocument.entries.first { it.domain == details.status },
-    steps = details.steps.map { TaskStepDocument(it.text, it.completed) }.ifEmpty { null },
-    startedOn = details.startedOn,
-    completedOn = details.completedOn,
-)
-
-internal fun TaskDocument.toTask() = Task(
-    id = TaskId(id),
-    createdAt = createdAt,
-    version = version,
-    details = TaskDetails(
-        title = title,
-        description = description,
-        status = status.domain,
-        steps = steps.orEmpty().map { TaskStep(it.name, it.completed) },
-        startedOn = startedOn,
-        completedOn = completedOn,
-    ),
-)

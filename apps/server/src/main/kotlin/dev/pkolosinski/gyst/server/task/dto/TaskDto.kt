@@ -6,13 +6,11 @@ import dev.pkolosinski.gyst.server.shared.InstantSerializer
 import dev.pkolosinski.gyst.server.shared.LocalDateSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import java.time.Instant
 import java.time.LocalDate
 
 @Serializable
-data class TaskResponseDto(
+data class TaskDto(
     val id: String,
-    val createdAt: Instant,
     val version: Long,
     val title: String,
     val description: String? = null,

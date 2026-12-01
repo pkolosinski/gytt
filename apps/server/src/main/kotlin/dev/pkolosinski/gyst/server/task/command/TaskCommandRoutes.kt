@@ -1,10 +1,9 @@
-package dev.pkolosinski.gyst.server.task
+package dev.pkolosinski.gyst.server.task.command
 
 import com.github.f4b6a3.ulid.UlidCreator
-import dev.pkolosinski.gyst.core.task.TaskWriteStore
+import dev.pkolosinski.gyst.server.task.TaskModuleDependencies
 import dev.pkolosinski.gyst.server.task.dto.TaskInputDto
 import dev.pkolosinski.gyst.server.task.dto.TaskPatchDto
-import dev.pkolosinski.gyst.server.task.dto.TaskResponseDto
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
@@ -15,22 +14,15 @@ import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.routing.RoutingCall
 import io.ktor.server.routing.delete
-import io.ktor.server.routing.get
 import io.ktor.server.routing.patch
 import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 
-internal fun Application.taskRoutes(writeStore: TaskWriteStore) {
+fun Application.taskCommandRoutes(dependencies: TaskModuleDependencies) {
     routing {
         route("/api/tasks") {
-            get {
-                val from = call.queryParameters["from"]
-                val to = call.queryParameters["to"]
-                call.respond(HttpStatusCode.OK, emptyList<TaskResponseDto>())
-            }
-
             post {
                 val input = call.receive<TaskInputDto>()
                 val id = UlidCreator.getUlid().toString()

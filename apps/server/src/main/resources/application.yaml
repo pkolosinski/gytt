@@ -4,3 +4,9 @@ ktor:
   application:
     modules:
       - dev.pkolosinski.gyst.server.AppRunnerKt.rootModule
+
+couchbase:
+  url: ${COUCHBASE_URL:couchbase://localhost}
+  username: ${COUCHBASE_USERNAME:app_user}
+  password: ${COUCHBASE_PASSWORD:password}
+  bucket: ${COUCHBASE_BUCKET:gyst}

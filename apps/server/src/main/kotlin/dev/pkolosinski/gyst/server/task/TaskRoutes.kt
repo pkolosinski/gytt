@@ -1,6 +1,7 @@
 package dev.pkolosinski.gyst.server.task
 
 import com.github.f4b6a3.ulid.UlidCreator
+import dev.pkolosinski.gyst.core.task.TaskWriteStore
 import dev.pkolosinski.gyst.server.task.dto.TaskInputDto
 import dev.pkolosinski.gyst.server.task.dto.TaskPatchDto
 import dev.pkolosinski.gyst.server.task.dto.TaskResponseDto
@@ -21,7 +22,7 @@ import io.ktor.server.routing.put
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 
-internal fun Application.taskRoutes() {
+internal fun Application.taskRoutes(writeStore: TaskWriteStore) {
     routing {
         route("/api/tasks") {
             get {

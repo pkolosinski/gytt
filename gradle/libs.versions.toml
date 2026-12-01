@@ -23,7 +23,6 @@ arrow-fx-coroutines = { module = "io.arrow-kt:arrow-fx-coroutines", version.ref 
 # couchbase
 couchbase-kotlin-client = { module = "com.couchbase.client:kotlin-client", version.ref = "couchbase" }
 testcontainers-couchbase = { module = "org.testcontainers:testcontainers-couchbase", version.ref = "testcontainers" }
-ulid-creator = { module = "com.github.f4b6a3:ulid-creator", version.ref = "ulid-creator" }
 
 # kotest
 kotest-assertions-arrow = { module = "io.kotest:kotest-assertions-arrow", version.ref = "kotest" }
@@ -41,6 +40,7 @@ ktor-server-test-host = { module = "io.ktor:ktor-server-test-host", version.ref 
 # other
 logback-classic = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }
 mockk-jvm = { module = "io.mockk:mockk-jvm", version.ref = "mockk" }
+ulid-creator = { module = "com.github.f4b6a3:ulid-creator", version.ref = "ulid-creator" }
 
 [plugins]
 integration-test = { id = "com.coditory.integration-test", version = "2.2.5" }

@@ -14,8 +14,7 @@ import java.time.LocalDate
 internal const val TASKS_COLLECTION = "tasks"
 
 /**
- * The stored shape of a Task, keyed by its id in the `tasks` collection. It is the seam between
- * the command adapter and the query slices.
+ * The stored shape of a Task, keyed by its id in the `tasks` collection.
  */
 @Serializable
 internal data class TaskDocument(
@@ -46,6 +45,7 @@ internal enum class TaskStatusDocument(val domain: TaskStatus) {
     ;
 
     companion object {
+        @JvmStatic
         fun fromDomain(domain: TaskStatus): TaskStatusDocument =
             entries.first { it.domain == domain }
     }

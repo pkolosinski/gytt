@@ -2,6 +2,7 @@
 
 package dev.pkolosinski.gyst.server.task.dto
 
+import dev.pkolosinski.gyst.core.task.TaskDetails
 import dev.pkolosinski.gyst.server.shared.LocalDateSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
@@ -15,4 +16,13 @@ data class TaskInputDto(
     val steps: List<TaskStepDto>? = null,
     val startedOn: LocalDate,
     val completedOn: LocalDate? = null,
-)
+) {
+    fun toDomain() = TaskDetails(
+        title = title,
+        description = description,
+        status = status.toDomain(),
+        steps = steps.orEmpty().map { it.toDomain() },
+        startedOn = startedOn,
+        completedOn = completedOn,
+    )
+}

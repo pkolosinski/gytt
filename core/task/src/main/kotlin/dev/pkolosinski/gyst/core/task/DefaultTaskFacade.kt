@@ -14,7 +14,7 @@ internal class DefaultTaskFacade(
     override suspend fun create(
         input: TaskDetails,
         createdAt: Instant,
-    ): Either<TaskError, TaskCommandResult> = either {
+    ): Either<TaskDomainError, TaskCommandResult> = either {
         val newTask = Task(
             id = newId(),
             details = input,
@@ -25,8 +25,8 @@ internal class DefaultTaskFacade(
             .map { newTask.toCommandResult() }
             .mapLeft {
                 when (it) {
-                    is DataAccessError.IOFailure -> TaskError.StorageUnavailable(it.cause)
-                    else -> TaskError.Unexpected("Unexpected error while creating task: $it")
+                    is DataAccessError.IOFailure -> TaskDomainError.StorageUnavailable(it.cause)
+                    else -> TaskDomainError.Unexpected("Unexpected error while creating task: $it")
                 }
             }.bind()
     }
@@ -35,13 +35,13 @@ internal class DefaultTaskFacade(
         id: TaskId,
         expectedVersion: Long,
         fields: TaskDetails,
-    ): Either<TaskError, TaskCommandResult> = doUpdate(id, expectedVersion) { fields }
+    ): Either<TaskDomainError, TaskCommandResult> = doUpdate(id, expectedVersion) { fields }
 
     override suspend fun patch(
         id: TaskId,
         expectedVersion: Long,
         patch: TaskPatch,
-    ): Either<TaskError, TaskCommandResult> = if (patch.isEmpty()) {
+    ): Either<TaskDomainError, TaskCommandResult> = if (patch.isEmpty()) {
         TaskCommandResult(id, expectedVersion).right()
     } else {
         doUpdate(id, expectedVersion) { it.apply(patch) }
@@ -50,14 +50,14 @@ internal class DefaultTaskFacade(
     override suspend fun archive(
         id: TaskId,
         expectedVersion: Long,
-    ): Either<TaskError, TaskCommandResult> =
+    ): Either<TaskDomainError, TaskCommandResult> =
         doUpdate(id, expectedVersion) { it.copy(status = TaskStatus.ARCHIVED) }
 
     private suspend fun doUpdate(
         id: TaskId,
         expectedVersion: Long,
         fieldsUpdate: (TaskDetails) -> TaskDetails,
-    ): Either<TaskError, TaskCommandResult> = either {
+    ): Either<TaskDomainError, TaskCommandResult> = either {
         val snapshot = findWritable(id, expectedVersion).bind()
         val existingTask = snapshot.task
 
@@ -71,22 +71,22 @@ internal class DefaultTaskFacade(
     private suspend fun findWritable(
         id: TaskId,
         expectedVersion: Long,
-    ): Either<TaskError, TaskSnapshot> = either {
+    ): Either<TaskDomainError, TaskSnapshot> = either {
         val snapshot = store.findForUpdate(id).mapLeft { it.toTaskError(id) }.bind()
         val existingTask = snapshot.task
 
-        ensure(existingTask.details.status != TaskStatus.ARCHIVED) { TaskError.NotFound(id) }
-        ensure(existingTask.version == expectedVersion) { TaskError.VersionMismatch(id) }
+        ensure(existingTask.details.status != TaskStatus.ARCHIVED) { TaskDomainError.NotFound(id) }
+        ensure(existingTask.version == expectedVersion) { TaskDomainError.VersionMismatch(id) }
 
         snapshot
     }
 
     private fun Task.toCommandResult() = TaskCommandResult(id, version)
 
-    private fun DataAccessError.toTaskError(id: TaskId): TaskError = when (this) {
-        is DataAccessError.NotFound -> TaskError.NotFound(id)
-        is DataAccessError.Conflict -> TaskError.VersionMismatch(id)
-        is DataAccessError.IOFailure -> TaskError.StorageUnavailable(cause)
-        else -> TaskError.Unexpected("Unexpected error while updating task: $this")
+    private fun DataAccessError.toTaskError(id: TaskId): TaskDomainError = when (this) {
+        is DataAccessError.NotFound -> TaskDomainError.NotFound(id)
+        is DataAccessError.Conflict -> TaskDomainError.VersionMismatch(id)
+        is DataAccessError.IOFailure -> TaskDomainError.StorageUnavailable(cause)
+        else -> TaskDomainError.Unexpected("Unexpected error while updating task: $this")
     }
 }

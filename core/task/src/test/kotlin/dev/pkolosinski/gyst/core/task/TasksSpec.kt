@@ -12,7 +12,7 @@ import java.time.LocalDate
 class TasksSpec : ShouldSpec({
     val now = Instant.parse("2024-01-01T00:00:00Z")
     var nextId = 0
-    val store = InMemoryTaskWriteStore()
+    val store = TestTaskWriteStore(InMemoryTaskWriteStore())
     val facade = taskFacade(
         store,
         idGenerator = { TaskId("task-${++nextId}") },
@@ -41,7 +41,7 @@ class TasksSpec : ShouldSpec({
             nextId = 0
 
             facade.create(aTaskDetails(title = "second"), now).shouldBeLeft()
-                .shouldBeInstanceOf<TaskError.Unexpected>()
+                .shouldBeInstanceOf<TaskDomainError.Unexpected>()
 
             store.stored(first.id)?.details?.title shouldBe "first"
         }
@@ -67,7 +67,7 @@ class TasksSpec : ShouldSpec({
             val missingId = TaskId("missing")
 
             facade.update(missingId, 1L, aTaskDetails())
-                .shouldBeLeft(TaskError.NotFound(missingId))
+                .shouldBeLeft(TaskDomainError.NotFound(missingId))
         }
 
         should("reject a stale version without changing the task") {
@@ -76,7 +76,7 @@ class TasksSpec : ShouldSpec({
                 .shouldBeRight()
 
             facade.update(created.id, created.version, aTaskDetails(title = "stale"))
-                .shouldBeLeft(TaskError.VersionMismatch(created.id))
+                .shouldBeLeft(TaskDomainError.VersionMismatch(created.id))
 
             store.stored(created.id)?.details?.title shouldBe "current"
         }
@@ -99,7 +99,7 @@ class TasksSpec : ShouldSpec({
             val result = facade.update(created.id, created.version, aTaskDetails(title = "lost"))
 
             // then
-            result.shouldBeLeft(TaskError.VersionMismatch(created.id))
+            result.shouldBeLeft(TaskDomainError.VersionMismatch(created.id))
             store.stored(created.id) shouldBe concurrentTask
         }
 
@@ -108,7 +108,7 @@ class TasksSpec : ShouldSpec({
             val archived = facade.archive(created.id, created.version).shouldBeRight()
 
             facade.update(created.id, archived.version, aTaskDetails())
-                .shouldBeLeft(TaskError.NotFound(created.id))
+                .shouldBeLeft(TaskDomainError.NotFound(created.id))
         }
 
         should("prefer NotFound over VersionMismatch for an archived task") {
@@ -116,7 +116,7 @@ class TasksSpec : ShouldSpec({
             facade.archive(created.id, created.version).shouldBeRight()
 
             facade.update(created.id, created.version, aTaskDetails())
-                .shouldBeLeft(TaskError.NotFound(created.id))
+                .shouldBeLeft(TaskDomainError.NotFound(created.id))
         }
 
         should("return NotFound when the task disappears before the write") {
@@ -124,7 +124,7 @@ class TasksSpec : ShouldSpec({
             store.beforeWrite = { store.cleanUp() }
 
             facade.update(created.id, created.version, aTaskDetails(title = "unsaved"))
-                .shouldBeLeft(TaskError.NotFound(created.id))
+                .shouldBeLeft(TaskDomainError.NotFound(created.id))
 
             store.storedCount() shouldBe 0
         }
@@ -199,7 +199,7 @@ class TasksSpec : ShouldSpec({
             val archived = facade.archive(created.id, created.version).shouldBeRight()
 
             facade.patch(created.id, archived.version, TaskPatch(title = Some("patched")))
-                .shouldBeLeft(TaskError.NotFound(created.id))
+                .shouldBeLeft(TaskDomainError.NotFound(created.id))
         }
 
         should("reject a stale version without changing the task") {
@@ -208,7 +208,7 @@ class TasksSpec : ShouldSpec({
                 .shouldBeRight()
 
             facade.patch(created.id, created.version, TaskPatch(title = Some("stale")))
-                .shouldBeLeft(TaskError.VersionMismatch(created.id))
+                .shouldBeLeft(TaskDomainError.VersionMismatch(created.id))
 
             store.stored(created.id)?.details?.title shouldBe "current"
         }
@@ -228,7 +228,7 @@ class TasksSpec : ShouldSpec({
                 .shouldBeRight()
 
             facade.patch(created.id, created.version, TaskPatch())
-                .shouldBeLeft(TaskError.VersionMismatch(created.id))
+                .shouldBeLeft(TaskDomainError.VersionMismatch(created.id))
         }
     }
 
@@ -246,7 +246,7 @@ class TasksSpec : ShouldSpec({
         should("return NotFound for a missing task") {
             val missingId = TaskId("missing")
 
-            facade.archive(missingId, 1L).shouldBeLeft(TaskError.NotFound(missingId))
+            facade.archive(missingId, 1L).shouldBeLeft(TaskDomainError.NotFound(missingId))
         }
 
         should("return NotFound for an already archived task") {
@@ -254,7 +254,7 @@ class TasksSpec : ShouldSpec({
             val archived = facade.archive(created.id, created.version).shouldBeRight()
 
             facade.archive(created.id, archived.version)
-                .shouldBeLeft(TaskError.NotFound(created.id))
+                .shouldBeLeft(TaskDomainError.NotFound(created.id))
         }
 
         should("reject a stale version without archiving the task") {
@@ -263,7 +263,7 @@ class TasksSpec : ShouldSpec({
                 .shouldBeRight()
 
             facade.archive(created.id, created.version)
-                .shouldBeLeft(TaskError.VersionMismatch(created.id))
+                .shouldBeLeft(TaskDomainError.VersionMismatch(created.id))
 
             store.stored(created.id)?.details?.status shouldBe TaskStatus.TODO
         }
@@ -274,7 +274,7 @@ class TasksSpec : ShouldSpec({
             store.ioFail = true
 
             facade.create(aTaskDetails(), now).shouldBeLeft()
-                .shouldBeInstanceOf<TaskError.StorageUnavailable>()
+                .shouldBeInstanceOf<TaskDomainError.StorageUnavailable>()
         }
 
         should("report StorageUnavailable when reading a task for update fails") {
@@ -282,7 +282,7 @@ class TasksSpec : ShouldSpec({
             store.ioFail = true
 
             facade.update(created.id, created.version, aTaskDetails()).shouldBeLeft()
-                .shouldBeInstanceOf<TaskError.StorageUnavailable>()
+                .shouldBeInstanceOf<TaskDomainError.StorageUnavailable>()
         }
 
         should("report StorageUnavailable when writing an update fails and keep the task") {
@@ -296,7 +296,7 @@ class TasksSpec : ShouldSpec({
             val result = facade.update(created.id, created.version, aTaskDetails(title = "unsaved"))
 
             // then
-            result.shouldBeLeft().shouldBeInstanceOf<TaskError.StorageUnavailable>()
+            result.shouldBeLeft().shouldBeInstanceOf<TaskDomainError.StorageUnavailable>()
             store.ioFail = false
             store.stored(created.id)?.details?.title shouldBe "title"
         }

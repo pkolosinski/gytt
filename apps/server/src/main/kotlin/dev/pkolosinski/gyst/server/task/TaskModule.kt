@@ -8,12 +8,15 @@ import io.ktor.server.application.Application
 import io.ktor.server.application.install
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import kotlinx.serialization.json.Json
+import java.time.Clock
 
 fun Application.taskModule(couchbase: Bucket) {
     install(ContentNegotiation) {
         json(Json { explicitNulls = false })
     }
+
     val dependencies = TaskModuleDependencies(couchbase)
-    taskCommandRoutes(dependencies)
+
+    taskCommandRoutes(dependencies.taskFacade, Clock.systemUTC())
     taskQueryRoutes(dependencies)
 }

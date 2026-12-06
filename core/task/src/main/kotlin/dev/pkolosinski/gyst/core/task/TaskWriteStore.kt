@@ -17,3 +17,5 @@ interface TaskWriteStore {
      */
     suspend fun replace(expected: TaskSnapshot, updated: Task): Either<DataAccessError, Unit>
 }
+
+fun inMemoryTaskWriteStore(): TaskWriteStore = InMemoryTaskWriteStore()

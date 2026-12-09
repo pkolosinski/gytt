@@ -1,0 +1,23 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "formatter": true,
+  "permissions": [
+    // Fresh start: only the vendored skills.
+    { "action": "skill", "resource": "*", "effect": "deny" },
+    { "action": "skill", "resource": "frontend-design", "effect": "allow" },
+    { "action": "skill", "resource": "skill-creator", "effect": "allow" },
+
+    // Decision boundary: the user decides these.
+    { "action": "edit", "resource": "*gradle/libs.versions.toml", "effect": "ask" },
+    { "action": "edit", "resource": "*settings.gradle.kts", "effect": "ask" },
+    { "action": "edit", "resource": "*package.json", "effect": "ask" },
+    { "action": "edit", "resource": "*migrations/*", "effect": "ask" },
+    { "action": "edit", "resource": "*docs/decisions/*", "effect": "ask" },
+    { "action": "edit", "resource": "*compose.yaml", "effect": "ask" },
+    { "action": "shell", "resource": "pnpm add *", "effect": "ask" },
+    { "action": "shell", "resource": "git push *", "effect": "ask" },
+
+    // Generated code is machine-owned.
+    { "action": "edit", "resource": "*generated/*", "effect": "deny" },
+  ],
+}

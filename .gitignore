@@ -43,6 +43,13 @@ bin/
 
 ### pnpm ###
 .pnpm-store
+node_modules/
 
-# Temporary, per-feature plans shared by sessions in this checkout
-.work/
+### Playwright ###
+test-results/
+playwright-report/
+
+### Local env ###
+.env
+.env.*
+!.env.example

@@ -1,6 +1,6 @@
 # GYST: agent workflow and harness plan
 
-Status: in progress (bootstrap steps 1–2 done; step 3 next). Written 2026-12-09.
+Status: in progress (bootstrap steps 1–3 done; step 4 next). Written 2026-12-09.
 Repo: `~/projects/prywata/gytt` (old code is staged for deletion; history kept in git).
 
 This file is self-contained: a fresh session can implement from it without the conversation that produced it.
@@ -41,17 +41,13 @@ The user (Paweł) wants to build whole full-stack features of GYST by prompting 
 - **UI component foundation:** decided *after* the design exploration (step 5).
 - **Test coverage:** **no coverage gate.** Tests at agreed seams plus e2e acceptance checks.
 
-### Open architecture decisions (prepare options; the user decides, recorded as ADRs)
+### Architecture decisions D1–D5 (decided in step 3 → `docs/decisions/0001–0005` & `docs/ARCHITECTURE.md`)
 
-- **D1 Sync approach:**
-  - (a) Custom push/pull: a mutation log plus pull by cursor, per-row last-write-wins, tombstones for deletes. No extra infrastructure; all code readable by agents.
-  - (b) PowerSync, self-hosted: Kotlin and JS SDKs; writes go through the Ktor server. Adds Postgres and a sync service.
-  - (c) Couchbase Lite + Sync Gateway: no browser SDK, so web would be online-only.
-- **D2 Contract:** OpenAPI generating both Kotlin and TS clients, vs. a shared Kotlin contract module (server + Android) plus OpenAPI for web.
-- **D3** Storage on server and on each client (Postgres/SQLite/Room, …).
-- **D4** Whether the web app works offline or online-only.
-- **D5** Remote access for phones: Tailscale vs. a reverse proxy.
-- **Product re-scope:** keep the GYST idea (Tasks, Habits, Dashboard; see `git show HEAD:docs/product.md`) but re-scope it in an interview.
+- **D1 Sync:** Self-hosted PowerSync (Open Edition, telemetry disabled) streaming PostgreSQL logical replication to Android SQLite; writes go through Ktor HTTP (`0001-sync-powersync-self-hosted.md`).
+- **D2 Contract:** Shared Kotlin `:contract` module (server + Android) + drift-checked `contracts/openapi.yaml` generating TS types/client for web (`0002-contract-kotlin-module-and-openapi.md`).
+- **D3 Storage:** PostgreSQL (+ Flyway, `wal_level = logical`, same instance hosts PowerSync bucket DB) on server; PowerSync Kotlin SDK (SQLite) on Android; TanStack Query in-memory cache on web (`0003-storage-postgres-and-powersync-sqlite.md`).
+- **D4 Web offline:** Online-only web app; only Android is offline-first (`0004-web-online-only.md`).
+- **D5 Network:** Personal Wi-Fi (LAN) only for v1 — no remote access, no exposed home IP, no third-party network services (`0005-network-lan-only.md`).
 
 ---
 
@@ -196,8 +192,8 @@ Making it work for small models: AGENTS.md ≤60 lines; each command loads only 
 
 1. **Harness skeleton** ✓ DONE (`213ccd5`). `AGENTS.md` draft (≤60 lines; leave stack-specific commands as TODO until step 4), `opencode.jsonc` (§5), the 6 commands, the 2 agents, vendored `frontend-design` + `skill-creator` from `github.com/anthropics/skills` @ `8a1541c4a3ffa5a20a5a91de0dcf3f0bab1d1ef4` (keep LICENSE.txt), doc stubs, `.gitignore` update. Commit the deletion of the old code separately first (with a real message). Verify: global skills are no longer listed, `/spec` appears, the reviewer can't edit.
 2. **Product re-scope** ✓ DONE. Interview completed → `docs/PRODUCT.md` (single-page, `tasks` only for v1, full parity on offline-first Android and desktop web).
-3. **Architecture decisions D1–D5** ← NEXT: the agent prepares options and tradeoffs (reads library docs/source through `references`); the user decides → ADRs + `ARCHITECTURE.md`.
-4. **Walking skeleton:** all three apps, one trivial synced entity end to end, `just up/check/e2e/smoke`, the sync scenario test, `just new-module`, boundary lint, CI, lefthook. Fill in the AGENTS.md commands.
+3. **Architecture decisions D1–D5** ✓ DONE. ADRs `docs/decisions/0001–0005` + `docs/ARCHITECTURE.md` written (PowerSync self-hosted + PostgreSQL, shared Kotlin `:contract` + OpenAPI for web, online-only web, LAN-only for v1).
+4. **Walking skeleton** ← NEXT: all three apps, one trivial synced entity end to end, `just up/check/e2e/smoke`, the sync scenario test, `just new-module`, boundary lint, CI, lefthook. Fill in the AGENTS.md commands.
 5. **Design exploration:** 3 distinct directions → the user picks → `DESIGN.md`, web tokens, Compose theme, decide the component foundation.
 6. **First capability (Tasks)** under close review → reference module; TASTE.md filled from real corrections; `/retro`; model routing measurement (§7).
 7. From then on: §6 for every feature. Every few features, prune the harness in `/retro`.

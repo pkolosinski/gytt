@@ -1,6 +1,6 @@
 # GYST: agent workflow and harness plan
 
-Status: accepted direction, not yet implemented. Written 2026-12-09.
+Status: in progress (bootstrap steps 1–2 done; step 3 next). Written 2026-12-09.
 Repo: `~/projects/prywata/gytt` (old code is staged for deletion; history kept in git).
 
 This file is self-contained: a fresh session can implement from it without the conversation that produced it.
@@ -194,9 +194,9 @@ Making it work for small models: AGENTS.md ≤60 lines; each command loads only 
 
 ## 9. Bootstrap order (one session each)
 
-1. **Harness skeleton** ← NEXT. `AGENTS.md` draft (≤60 lines; leave stack-specific commands as TODO until step 4), `opencode.jsonc` (§5), the 6 commands, the 2 agents, vendored `frontend-design` + `skill-creator` from `github.com/anthropics/skills` @ `8a1541c4a3ffa5a20a5a91de0dcf3f0bab1d1ef4` (keep LICENSE.txt), doc stubs, `.gitignore` update. Commit the deletion of the old code separately first (with a real message). Verify: global skills are no longer listed, `/spec` appears, the reviewer can't edit.
-2. **Product re-scope** with `/spec` in interview mode → `docs/PRODUCT.md` + capability list.
-3. **Architecture decisions D1–D5:** the agent prepares options and tradeoffs (reads library docs/source through `references`); the user decides → ADRs + `ARCHITECTURE.md`.
+1. **Harness skeleton** ✓ DONE (`213ccd5`). `AGENTS.md` draft (≤60 lines; leave stack-specific commands as TODO until step 4), `opencode.jsonc` (§5), the 6 commands, the 2 agents, vendored `frontend-design` + `skill-creator` from `github.com/anthropics/skills` @ `8a1541c4a3ffa5a20a5a91de0dcf3f0bab1d1ef4` (keep LICENSE.txt), doc stubs, `.gitignore` update. Commit the deletion of the old code separately first (with a real message). Verify: global skills are no longer listed, `/spec` appears, the reviewer can't edit.
+2. **Product re-scope** ✓ DONE. Interview completed → `docs/PRODUCT.md` (single-page, `tasks` only for v1, full parity on offline-first Android and desktop web).
+3. **Architecture decisions D1–D5** ← NEXT: the agent prepares options and tradeoffs (reads library docs/source through `references`); the user decides → ADRs + `ARCHITECTURE.md`.
 4. **Walking skeleton:** all three apps, one trivial synced entity end to end, `just up/check/e2e/smoke`, the sync scenario test, `just new-module`, boundary lint, CI, lefthook. Fill in the AGENTS.md commands.
 5. **Design exploration:** 3 distinct directions → the user picks → `DESIGN.md`, web tokens, Compose theme, decide the component foundation.
 6. **First capability (Tasks)** under close review → reference module; TASTE.md filled from real corrections; `/retro`; model routing measurement (§7).

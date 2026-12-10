@@ -1,7 +1,7 @@
 # GYST
 
-Private, single-user life organizer: Tasks, Habits, Dashboard. Kotlin server (Ktor), offline-first
-Android app (Compose) and React web app, all syncing through one self-hosted server.
+Private, single-user daily task organizer (single-page, Tasks only for v1). Kotlin server (Ktor),
+offline-first Android app (Compose) and React web app, all syncing through one self-hosted server.
 
 ## Map
 

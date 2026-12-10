@@ -53,3 +53,7 @@ playwright-report/
 .env
 .env.*
 !.env.example
+local.properties
+web/dist/
+web/.vite/
+screenshots/

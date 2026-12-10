@@ -1,0 +1,114 @@
+openapi: 3.1.0
+info:
+  title: GYST API
+  version: 0.1.0
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      responses:
+        "200":
+          description: Service health status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+  /api/auth/token:
+    post:
+      operationId: issueToken
+      responses:
+        "200":
+          description: Local PowerSync JWT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+  /api/pings:
+    get:
+      operationId: listPings
+      responses:
+        "200":
+          description: All pings ordered by updatedAt desc
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PingDto"
+  /api/pings/{id}:
+    put:
+      operationId: upsertPing
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpsertPingRequest"
+      responses:
+        "200":
+          description: Upserted ping (LWW by updatedAt)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PingDto"
+    delete:
+      operationId: deletePing
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+    TokenResponse:
+      type: object
+      required:
+        - token
+        - userId
+      properties:
+        token:
+          type: string
+        userId:
+          type: string
+    PingDto:
+      type: object
+      required:
+        - id
+        - message
+        - updatedAt
+      properties:
+        id:
+          type: string
+        message:
+          type: string
+        updatedAt:
+          type: integer
+          format: int64
+    UpsertPingRequest:
+      type: object
+      required:
+        - message
+        - updatedAt
+      properties:
+        message:
+          type: string
+        updatedAt:
+          type: integer
+          format: int64
